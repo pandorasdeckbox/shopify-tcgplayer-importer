@@ -15,6 +15,9 @@ inventory with zero available at all active locations and overselling disabled.
 Valid GTIN-format numeric barcodes are saved as GTIN, and recognizable ISBNs as ISBN.
 Other values remain untyped rather than guessing between source-assigned types.
 The image is contained within 880 × 880 pixels on a 1000 × 1000 white canvas.
+If TCGplayer's image is unavailable, the importer generates and uploads a
+1000 × 1000 placeholder labeled “Image coming soon”; replace it with product
+artwork when available.
 
 The preview finds similar products in the current Shopify catalog using both
 the product title and TCGplayer's game and set breadcrumb data when available.
@@ -29,7 +32,7 @@ The source-page HTML can challenge automated clients, so the import pipeline
 uses TCGplayer's product-details endpoint and product image CDN rather than
 scraping the rendered page. These are currently the same public endpoints used
 by the local TCGplayer repricer scripts; they aren't a guarantee of a stable
-or supported TCGplayer API. If TCGplayer changes access or response formats,
+or supported TCGplayer API. If the product details cannot be fetched or parsed,
 the importer surfaces an error instead of creating a partially populated
 product. Confirm your rights and TCGplayer's terms before distributing this
 app or reusing its product content.

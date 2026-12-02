@@ -19,12 +19,42 @@ function productImageUrl(productId) {
   return `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_in_1000x1000.jpg`;
 }
 
+async function createPlaceholderProductImage(productId, imageUrl) {
+  const svg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000">
+      <rect width="100%" height="100%" fill="#ffffff"/>
+      <text x="50%" y="50%" fill="#616a75" font-family="Arial, Helvetica, sans-serif"
+        font-size="56" font-weight="600" text-anchor="middle" dominant-baseline="middle">
+        Image coming soon
+      </text>
+    </svg>
+  `);
+
+  let buffer;
+  try {
+    buffer = await sharp(svg).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+  } catch {
+    throw new ProductImageError('Could not generate the placeholder product image');
+  }
+
+  return {
+    buffer,
+    filename: `tcgplayer-${productId}.jpg`,
+    mimeType: 'image/jpeg',
+    width: 1000,
+    height: 1000,
+    sourceUrl: imageUrl,
+    isPlaceholder: true,
+  };
+}
+
 export async function normalizeProductImage({
   productId,
   fetchImpl = globalThis.fetch,
   timeoutMs = 12_000,
 }) {
   const imageUrl = productImageUrl(productId);
+  const usePlaceholder = () => createPlaceholderProductImage(productId, imageUrl);
   let response;
   try {
     response = await fetchImpl(imageUrl, {
@@ -32,25 +62,25 @@ export async function normalizeProductImage({
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new ProductImageError('Could not download the TCGplayer product image');
+    return usePlaceholder();
   }
 
   if (!response.ok) {
-    throw new ProductImageError(`TCGplayer image download failed (${response.status})`);
+    return usePlaceholder();
   }
   const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
-    throw new ProductImageError('TCGplayer returned an unsupported image format');
+    return usePlaceholder();
   }
 
   let source;
   try {
     source = Buffer.from(await response.arrayBuffer());
   } catch {
-    throw new ProductImageError('Could not read the TCGplayer product image');
+    return usePlaceholder();
   }
   if (!source.length || source.length > MAX_SOURCE_BYTES) {
-    throw new ProductImageError('TCGplayer image must be no larger than 10 MB');
+    return usePlaceholder();
   }
 
   try {
@@ -80,8 +110,9 @@ export async function normalizeProductImage({
       width: 1000,
       height: 1000,
       sourceUrl: imageUrl,
+      isPlaceholder: false,
     };
   } catch {
-    throw new ProductImageError('TCGplayer image could not be decoded or normalized');
+    return usePlaceholder();
   }
 }

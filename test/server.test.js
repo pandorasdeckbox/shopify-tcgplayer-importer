@@ -207,6 +207,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
       description: 'Product Details<br><strong>Set Breakdown</strong>',
     },
   };
+  let imageResponseStatus = 200;
   const remoteFetch = async url => {
     if (String(url).includes('mp-search-api.tcgplayer.com')) {
       return new Response(JSON.stringify(sourceData), {
@@ -215,6 +216,9 @@ test('serves the embedded importer and authenticates preview/create requests', a
       });
     }
     if (String(url).includes('tcgplayer-cdn.tcgplayer.com')) {
+      if (imageResponseStatus !== 200) {
+        return new Response('blocked', { status: imageResponseStatus });
+      }
       return new Response(imageBytes, {
         status: 200,
         headers: { 'content-type': 'image/jpeg' },
@@ -328,6 +332,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
   assert.deepEqual(preview.publicationIds, ['gid://shopify/Publication/100']);
   assert.match(preview.imagePreviewDataUrl, /^data:image\/jpeg;base64,/);
   assert.deepEqual(preview.imageDimensions, { width: 1000, height: 1000 });
+  assert.equal(preview.imageIsPlaceholder, false);
 
   const createResponse = await fetch(`${baseUrl}/api/import/create`, {
     method: 'POST',
@@ -370,6 +375,20 @@ test('serves the embedded importer and authenticates preview/create requests', a
     width: 1000,
     height: 1000,
   });
+
+  imageResponseStatus = 403;
+  const fallbackPreviewResponse = await fetch(`${baseUrl}/api/import/preview`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ url: 'https://www.tcgplayer.com/product/711385/' }),
+  });
+  assert.equal(fallbackPreviewResponse.status, 200);
+  const fallbackPreview = (await fallbackPreviewResponse.json()).product;
+  assert.equal(fallbackPreview.imageIsPlaceholder, true);
+  assert.match(fallbackPreview.imagePreviewDataUrl, /^data:image\/jpeg;base64,/);
 });
 
 test('verifies Shopify webhooks and removes shop credentials on uninstall', async t => {

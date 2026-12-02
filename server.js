@@ -236,6 +236,7 @@ export function createApp({
           catalogSuggestions,
           imagePreviewDataUrl: `data:${image.mimeType};base64,${image.buffer.toString('base64')}`,
           imageDimensions: { width: image.width, height: image.height },
+          imageIsPlaceholder: image.isPlaceholder,
         },
       });
     } catch (error) {

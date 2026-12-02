@@ -132,6 +132,15 @@ button:disabled {
   object-fit: contain;
 }
 
+.placeholder-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid #e1e3e5;
+  background: #f6f6f7;
+  color: #616a75;
+  font-size: 0.85rem;
+}
+
 #product-form {
   display: grid;
   gap: 10px;

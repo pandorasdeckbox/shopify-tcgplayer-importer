@@ -5,6 +5,7 @@ const fetchButton = document.querySelector('#fetch-button');
 const previewPanel = document.querySelector('#preview-panel');
 const productForm = document.querySelector('#product-form');
 const productImage = document.querySelector('#product-image');
+const imagePlaceholderNote = document.querySelector('#image-placeholder-note');
 const titleInput = document.querySelector('#product-title');
 const skuInput = document.querySelector('#product-sku');
 const priceInput = document.querySelector('#product-price');
@@ -172,7 +173,8 @@ function renderCatalogSuggestions(suggestions, selectedPublicationIds = []) {
 function showPreview(nextProduct) {
   product = nextProduct;
   productImage.src = product.imagePreviewDataUrl;
-  productImage.alt = product.title;
+  productImage.alt = product.imageIsPlaceholder ? 'Image coming soon' : product.title;
+  imagePlaceholderNote.hidden = !product.imageIsPlaceholder;
   titleInput.value = product.title;
   skuInput.value = product.sku;
   priceInput.value = product.price;
@@ -198,6 +200,7 @@ function resetImport() {
   publicationNote.textContent = '';
   productImage.removeAttribute('src');
   productImage.alt = '';
+  imagePlaceholderNote.hidden = true;
   lookupPanel.hidden = false;
   previewPanel.hidden = true;
   successPanel.hidden = true;

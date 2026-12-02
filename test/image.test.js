@@ -30,6 +30,7 @@ test('creates a 1000x1000 white-canvas JPEG with artwork contained in 880x880', 
   assert.equal(image.height, 1000);
   assert.equal(image.mimeType, 'image/jpeg');
   assert.equal(image.filename, 'tcgplayer-711385.jpg');
+  assert.equal(image.isPlaceholder, false);
 
   const { data, info } = await sharp(image.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   assert.equal(info.width, 1000);
@@ -44,23 +45,39 @@ test('creates a 1000x1000 white-canvas JPEG with artwork contained in 880x880', 
   assert.ok(pixel(60, 500)[0] < 250);
 });
 
-test('rejects invalid IDs, failed downloads, and unsupported image content types', async () => {
+test('rejects invalid IDs', async () => {
   await assert.rejects(normalizeProductImage({ productId: 'https://example.com' }), ProductImageError);
-  await assert.rejects(
-    normalizeProductImage({
-      productId: '711385',
-      fetchImpl: async () => new Response('blocked', { status: 403 }),
+});
+
+test('generates a centered placeholder when the image download fails', async () => {
+  const image = await normalizeProductImage({
+    productId: '710648',
+    fetchImpl: async () => new Response('blocked', { status: 403 }),
+  });
+
+  assert.equal(image.isPlaceholder, true);
+  assert.equal(image.width, 1000);
+  assert.equal(image.height, 1000);
+  assert.equal(image.mimeType, 'image/jpeg');
+
+  const { data, info } = await sharp(image.buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let darkCenterPixels = 0;
+  for (let y = 400; y < 600; y += 1) {
+    for (let x = 100; x < 900; x += 1) {
+      const index = (y * info.width + x) * info.channels;
+      if (data[index] < 150 && data[index + 1] < 150 && data[index + 2] < 150) {
+        darkCenterPixels += 1;
+      }
+    }
+  }
+  assert.ok(darkCenterPixels > 100, 'placeholder text should be visible in the center');
+
+  const unsupportedImage = await normalizeProductImage({
+    productId: '710648',
+    fetchImpl: async () => new Response('blocked', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
     }),
-    ProductImageError,
-  );
-  await assert.rejects(
-    normalizeProductImage({
-      productId: '711385',
-      fetchImpl: async () => new Response('not image', {
-        status: 200,
-        headers: { 'content-type': 'text/html' },
-      }),
-    }),
-    ProductImageError,
-  );
+  });
+  assert.equal(unsupportedImage.isPlaceholder, true);
 });
