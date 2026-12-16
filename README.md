@@ -88,6 +88,26 @@ npm run shopify:deploy
 Partner account. No Shopify credentials or store access are included in this
 repository.
 
+## Local PostgreSQL development
+
+The local server defaults to `postgresql:///tcgplayer_importer_local?host=/tmp`.
+Homebrew PostgreSQL on macOS uses the `/tmp` Unix socket; peer authentication
+ties database access to the current macOS account without a stored DB password.
+Create that database before starting the server. Keep local credentials in the
+ignored `.env` file and do not copy Railway environment variables into it.
+Non-production configuration rejects database URLs that do not use the local
+PostgreSQL Unix socket.
+
+The PostgreSQL integration test is opt-in and accepts only the local
+`tcgplayer_importer_test` database:
+
+```sh
+createdb tcgplayer_importer_test
+SHOPIFY_IMPORTER_TEST_DATABASE_URL=postgresql:///tcgplayer_importer_test?host=/tmp npm test
+```
+
+The tests use no live Shopify, TCGplayer, or other external API calls.
+
 ## Production and App Store launch
 
 Deploy this repository as a Railway web service with a PostgreSQL database.

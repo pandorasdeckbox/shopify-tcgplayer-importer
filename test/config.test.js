@@ -8,7 +8,18 @@ test('loads local defaults without credentials', () => {
   assert.equal(config.port, 3000);
   assert.equal(config.appUrl, 'http://localhost:3000');
   assert.equal(config.shopifyApiVersion, '2026-10');
+  assert.equal(config.databaseUrl, 'postgresql:///tcgplayer_importer_local?host=/tmp');
   assert.equal(config.sqlitePath, './tcgplayer-importer.sqlite');
+});
+
+test('requires a local PostgreSQL Unix socket outside production', () => {
+  assert.throws(() => loadConfig({ DATABASE_URL: 'postgres://database.example/db' }), /local PostgreSQL Unix socket/);
+  assert.throws(() => loadConfig({ DATABASE_URL: 'sqlite.db' }), /local PostgreSQL Unix socket/);
+  assert.throws(() => loadConfig({ DATABASE_URL: 'postgresql://127.0.0.1:5432/local_db' }), /local PostgreSQL Unix socket/);
+  assert.equal(
+    loadConfig({ DATABASE_URL: 'postgresql:///local_db?host=/tmp' }).databaseUrl,
+    'postgresql:///local_db?host=/tmp',
+  );
 });
 
 test('requires public app credentials, PostgreSQL, and HTTPS in production', () => {

@@ -18,7 +18,8 @@ export function loadConfig(env = process.env) {
     shopifyApiKey: required('SHOPIFY_API_KEY', env),
     shopifyApiSecret: required('SHOPIFY_API_SECRET', env),
     shopifyApiVersion: env.SHOPIFY_API_VERSION || '2026-10',
-    databaseUrl: required('DATABASE_URL', env),
+    databaseUrl: required('DATABASE_URL', env)
+      || (isProduction ? null : 'postgresql:///tcgplayer_importer_local?host=/tmp'),
     sqlitePath: env.SQLITE_PATH || './tcgplayer-importer.sqlite',
   };
 
@@ -50,6 +51,20 @@ export function loadConfig(env = process.env) {
     }
     if (!config.databaseUrl.startsWith('postgres://') && !config.databaseUrl.startsWith('postgresql://')) {
       throw new Error('DATABASE_URL must point to PostgreSQL in production');
+    }
+  } else {
+    let parsedDatabaseUrl;
+    try {
+      parsedDatabaseUrl = new URL(config.databaseUrl);
+    } catch {
+      throw new Error('DATABASE_URL must use the local PostgreSQL Unix socket outside production');
+    }
+    if (
+      !['postgres:', 'postgresql:'].includes(parsedDatabaseUrl.protocol)
+      || parsedDatabaseUrl.hostname !== ''
+      || parsedDatabaseUrl.searchParams.get('host') !== '/tmp'
+    ) {
+      throw new Error('DATABASE_URL must use the local PostgreSQL Unix socket outside production');
     }
   }
 
