@@ -60,7 +60,7 @@ const PLACEHOLDER_MAX_Y = 69;
 export class ProductImageError extends Error {
   statusCode = 502;
 
-  constructor(message = 'Could not prepare the TCGplayer product image') {
+  constructor(message = 'Could not prepare the product image') {
     super(message);
     this.name = 'ProductImageError';
   }
@@ -71,6 +71,33 @@ function productImageUrl(productId) {
     throw new ProductImageError('The TCGplayer product ID is invalid');
   }
   return `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_in_1000x1000.jpg`;
+}
+
+export function normalizeBestBuyImageUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  let parsed;
+  try {
+    parsed = new URL(value.trim(), 'https://www.bestbuy.com');
+  } catch {
+    return null;
+  }
+  const pathname = parsed.pathname.replace(/;[^/]*$/, '');
+  if (
+    parsed.protocol !== 'https:'
+    || parsed.hostname !== 'pisces.bbystatic.com'
+    || parsed.port
+    || parsed.username
+    || parsed.password
+    || !/^\/image2\/BestBuy_US\/images\/products\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(pathname)
+  ) {
+    return null;
+  }
+  return `https://pisces.bbystatic.com${pathname}`;
+}
+
+function imageFilename(sourceType, productId, imageIndex) {
+  if (sourceType === 'tcgplayer') return `tcgplayer-${productId}.jpg`;
+  return `bestbuy-${productId}-${imageIndex}.jpg`;
 }
 
 function createPlaceholderSvg() {
@@ -101,7 +128,7 @@ function createPlaceholderSvg() {
   `);
 }
 
-async function createPlaceholderProductImage(productId, imageUrl) {
+async function createPlaceholderProductImage(productId, imageUrl, sourceType, imageIndex) {
   let buffer;
   try {
     buffer = await sharp(createPlaceholderSvg()).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
@@ -111,7 +138,7 @@ async function createPlaceholderProductImage(productId, imageUrl) {
 
   return {
     buffer,
-    filename: `tcgplayer-${productId}.jpg`,
+    filename: imageFilename(sourceType, productId, imageIndex),
     mimeType: 'image/jpeg',
     width: 1000,
     height: 1000,
@@ -122,15 +149,44 @@ async function createPlaceholderProductImage(productId, imageUrl) {
 
 export async function normalizeProductImage({
   productId,
+  sourceType = 'tcgplayer',
+  imageUrl: suppliedImageUrl,
+  imageIndex = 1,
   fetchImpl = globalThis.fetch,
   timeoutMs = 12_000,
 }) {
-  const imageUrl = productImageUrl(productId);
-  const usePlaceholder = () => createPlaceholderProductImage(productId, imageUrl);
+  if (
+    sourceType === 'bestbuy'
+    && (
+      !/^[A-Za-z0-9]{8,32}$/.test(String(productId))
+      || !Number.isInteger(imageIndex)
+      || imageIndex < 1
+      || imageIndex > 3
+    )
+  ) {
+    throw new ProductImageError('The Best Buy product image reference is invalid');
+  }
+  if (sourceType !== 'bestbuy' && sourceType !== 'tcgplayer') {
+    throw new ProductImageError('The product image source is not supported');
+  }
+  const imageUrl = sourceType === 'bestbuy'
+    ? normalizeBestBuyImageUrl(suppliedImageUrl)
+    : productImageUrl(productId);
+  if (sourceType === 'bestbuy' && suppliedImageUrl && !imageUrl) {
+    throw new ProductImageError('Best Buy did not provide a supported product image URL');
+  }
+  const usePlaceholder = () => createPlaceholderProductImage(
+    productId,
+    imageUrl || '',
+    sourceType,
+    imageIndex,
+  );
+  if (!imageUrl) return usePlaceholder();
   let response;
   try {
     response = await fetchImpl(imageUrl, {
       headers: { Accept: 'image/jpeg,image/png,image/webp' },
+      ...(sourceType === 'bestbuy' ? { redirect: 'manual' } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
@@ -177,7 +233,7 @@ export async function normalizeProductImage({
 
     return {
       buffer,
-      filename: `tcgplayer-${productId}.jpg`,
+      filename: imageFilename(sourceType, productId, imageIndex),
       mimeType: 'image/jpeg',
       width: 1000,
       height: 1000,

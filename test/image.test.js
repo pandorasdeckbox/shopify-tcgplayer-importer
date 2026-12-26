@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { normalizeProductImage, ProductImageError } from '../image.js';
+import { normalizeBestBuyImageUrl, normalizeProductImage, ProductImageError } from '../image.js';
 
 test('creates a 1000x1000 white-canvas JPEG with artwork contained in 880x880', async () => {
   const source = await sharp({
@@ -47,6 +47,51 @@ test('creates a 1000x1000 white-canvas JPEG with artwork contained in 880x880', 
 
 test('rejects invalid IDs', async () => {
   await assert.rejects(normalizeProductImage({ productId: 'https://example.com' }), ProductImageError);
+});
+
+test('prepares Best Buy images from its trusted product-image CDN', async () => {
+  const source = await sharp({
+    create: {
+      width: 120,
+      height: 80,
+      channels: 3,
+      background: { r: 40, g: 90, b: 180 },
+    },
+  }).jpeg().toBuffer();
+  let requestedUrl;
+  const image = await normalizeProductImage({
+    productId: 'CZSRTVZJLX',
+    sourceType: 'bestbuy',
+    imageIndex: 2,
+    imageUrl: 'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/example.jpg;maxHeight=128;maxWidth=56?format=webp',
+    fetchImpl: async url => {
+      requestedUrl = url;
+      return new Response(source, {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      });
+    },
+  });
+
+  assert.equal(
+    requestedUrl,
+    'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/example.jpg',
+  );
+  assert.equal(image.filename, 'bestbuy-CZSRTVZJLX-2.jpg');
+  assert.equal(image.sourceUrl, requestedUrl);
+  assert.equal(image.isPlaceholder, false);
+  assert.equal(
+    normalizeBestBuyImageUrl('https://example.com/image.jpg'),
+    null,
+  );
+  await assert.rejects(
+    normalizeProductImage({
+      productId: 'CZSRTVZJLX',
+      sourceType: 'bestbuy',
+      imageUrl: 'https://example.com/image.jpg',
+    }),
+    ProductImageError,
+  );
 });
 
 test('generates a centered placeholder when the image download fails', async () => {

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="shopify-api-key" content="%SHOPIFY_API_KEY%">
-    <title>TCGplayer Importer</title>
+    <title>TCGplayer &amp; Best Buy Importer</title>
     <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
     <link rel="stylesheet" href="/app.css">
     <script src="/app.js" defer></script>
@@ -12,21 +12,21 @@
   <body>
     <main class="app-shell">
       <header>
-        <h1>TCGplayer Importer</h1>
-        <p class="lede">Paste a TCGplayer product URL to start an import from this page.</p>
+        <h1>TCGplayer &amp; Best Buy Importer</h1>
+        <p class="lede">Paste a TCGplayer or Best Buy product URL to start an import from this page.</p>
         <p class="notice">The importer creates a separate Draft product. It does not change an existing product or its inventory.</p>
       </header>
 
       <section id="lookup-panel" class="panel" aria-labelledby="lookup-heading">
         <h2 id="lookup-heading">Import a product</h2>
         <form id="lookup-form">
-          <label for="tcgplayer-url">TCGplayer product URL</label>
+          <label for="product-url">TCGplayer or Best Buy product URL</label>
           <div class="form-row">
             <input
-              id="tcgplayer-url"
+              id="product-url"
               name="url"
               type="url"
-              placeholder="https://www.tcgplayer.com/product/711385/"
+              placeholder="Paste a TCGplayer or Best Buy product URL"
               autocomplete="url"
               required
             >
@@ -44,8 +44,9 @@
         <div class="preview-grid">
           <div class="image-frame">
             <img id="product-image" alt="">
+            <div id="product-image-thumbnails" class="image-thumbnails" role="group" aria-label="Product image thumbnails" hidden></div>
             <p id="image-placeholder-note" class="placeholder-note" role="status" aria-live="polite" hidden>
-              TCGplayer's image was unavailable. This placeholder will be included in the Draft; replace it with product artwork when available.
+              The product image was unavailable. This placeholder will be included in the Draft; replace it with product artwork when available.
             </p>
           </div>
           <form id="product-form">
@@ -119,7 +120,7 @@
               </div>
             </fieldset>
 
-            <p class="help-text">The image is centered on a 1000 x 1000 white canvas. Inventory tracking is enabled, active locations start at zero, and overselling is disabled. Draft products remain hidden from buyers until activated.</p>
+            <p class="help-text">Images are centered on 1000 x 1000 white canvases. Best Buy imports include up to three product images. Inventory tracking is enabled, active locations start at zero, and overselling is disabled. Draft products remain hidden from buyers until activated.</p>
             <div class="button-row">
               <button id="create-button" type="submit">Create Draft product</button>
               <button id="start-over-button" class="secondary-button" type="button">Start over</button>

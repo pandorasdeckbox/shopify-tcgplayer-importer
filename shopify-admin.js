@@ -523,9 +523,19 @@ export class ShopifyAdminClient {
     tags = [],
     publicationIds = [],
     image,
+    images,
   }) {
+    const productImages = Array.isArray(images) ? images : image ? [image] : [];
+    if (productImages.length < 1 || productImages.length > 3) {
+      throw new ShopifyAdminError('Shopify product creation requires between 1 and 3 prepared images');
+    }
     const inventoryLocationIds = await this.activeInventoryLocationIds({ session });
-    const originalSource = await this.uploadProductImage({ session, image });
+    const originalSources = await Promise.all(
+      productImages.map(productImage => this.uploadProductImage({
+        session,
+        image: productImage,
+      })),
+    );
     const productInput = { title, descriptionHtml, status: 'DRAFT' };
     if (vendor) productInput.vendor = vendor;
     if (categoryId) productInput.category = categoryId;
@@ -550,7 +560,11 @@ export class ShopifyAdminClient {
       }`,
       variables: {
         product: productInput,
-        media: [{ originalSource, alt: title, mediaContentType: 'IMAGE' }],
+        media: originalSources.map(originalSource => ({
+          originalSource,
+          alt: title,
+          mediaContentType: 'IMAGE',
+        })),
       },
     });
 

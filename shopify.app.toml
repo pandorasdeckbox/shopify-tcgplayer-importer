@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "80d888f0f6bd77ae261413f3799b1dfa"
-name = "TCGplayer Product Importer"
+name = "TCGplayer & Best Buy Product Importer"
 application_url = "https://tcgpimporter.pandorasdeckbox.com/app"
 embedded = true
 handle = "tcgplayer-importer"

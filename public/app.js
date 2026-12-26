@@ -1,10 +1,11 @@
 const lookupPanel = document.querySelector('#lookup-panel');
 const lookupForm = document.querySelector('#lookup-form');
-const urlInput = document.querySelector('#tcgplayer-url');
+const urlInput = document.querySelector('#product-url');
 const fetchButton = document.querySelector('#fetch-button');
 const previewPanel = document.querySelector('#preview-panel');
 const productForm = document.querySelector('#product-form');
 const productImage = document.querySelector('#product-image');
+const productImageThumbnails = document.querySelector('#product-image-thumbnails');
 const imagePlaceholderNote = document.querySelector('#image-placeholder-note');
 const titleInput = document.querySelector('#product-title');
 const skuInput = document.querySelector('#product-sku');
@@ -172,9 +173,33 @@ function renderCatalogSuggestions(suggestions, selectedPublicationIds = []) {
 
 function showPreview(nextProduct) {
   product = nextProduct;
-  productImage.src = product.imagePreviewDataUrl;
-  productImage.alt = product.imageIsPlaceholder ? 'Image coming soon' : product.title;
+  const imagePreviews = product.imagePreviews?.length
+    ? product.imagePreviews
+    : [{ dataUrl: product.imagePreviewDataUrl, isPlaceholder: product.imageIsPlaceholder }];
+  productImage.src = imagePreviews[0].dataUrl;
+  productImage.alt = imagePreviews[0].isPlaceholder ? 'Image coming soon' : product.title;
   imagePlaceholderNote.hidden = !product.imageIsPlaceholder;
+  productImageThumbnails.replaceChildren();
+  for (const [index, image] of imagePreviews.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'image-thumbnail';
+    button.setAttribute('aria-label', `Show product image ${index + 1}`);
+    button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+    const thumbnail = document.createElement('img');
+    thumbnail.src = image.dataUrl;
+    thumbnail.alt = '';
+    button.append(thumbnail);
+    button.addEventListener('click', () => {
+      productImage.src = image.dataUrl;
+      productImage.alt = image.isPlaceholder ? 'Image coming soon' : product.title;
+      for (const otherButton of productImageThumbnails.querySelectorAll('button')) {
+        otherButton.setAttribute('aria-pressed', String(otherButton === button));
+      }
+    });
+    productImageThumbnails.append(button);
+  }
+  productImageThumbnails.hidden = imagePreviews.length < 2;
   titleInput.value = product.title;
   skuInput.value = product.sku;
   priceInput.value = product.price;
@@ -198,6 +223,8 @@ function resetImport() {
   productForm.reset();
   publicationSuggestions.replaceChildren();
   publicationNote.textContent = '';
+  productImageThumbnails.replaceChildren();
+  productImageThumbnails.hidden = true;
   productImage.removeAttribute('src');
   productImage.alt = '';
   imagePlaceholderNote.hidden = true;

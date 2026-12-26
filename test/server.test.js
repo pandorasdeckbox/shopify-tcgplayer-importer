@@ -207,6 +207,31 @@ test('serves the embedded importer and authenticates preview/create requests', a
       description: 'Product Details<br><strong>Set Breakdown</strong>',
     },
   };
+  const bestBuyImageUrls = [
+    'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/bestbuy-first.jpg',
+    'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/bestbuy-second.jpg',
+    'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/bestbuy-third.jpg',
+    'https://pisces.bbystatic.com/image2/BestBuy_US/images/products/bestbuy-fourth.jpg',
+  ];
+  const bestBuyAnalytics = JSON.stringify({
+    product: {
+      skuId: '6693661',
+      bsin: 'CZSRTVZJLX',
+      price: '119.99',
+      brand: 'Kayou',
+    },
+  }).replaceAll('"', '&quot;');
+  const bestBuyHtml = [
+    `<meta name="analytics-metadata" content="${bestBuyAnalytics}">`,
+    `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'Product',
+      name: "Kayou - My Little Pony Trading Card Game Gift Box 2 - Hearth's Warming Eve",
+      sku: '6693661',
+      description: 'A gift box with collectible cards and accessories.',
+      image: [{ url: bestBuyImageUrls[0] }],
+    })}</script>`,
+    bestBuyImageUrls.map(url => `<img src="${url}" alt="Product image">`).join(''),
+  ].join('');
   let imageResponseStatus = 200;
   const remoteFetch = async url => {
     if (String(url).includes('mp-search-api.tcgplayer.com')) {
@@ -215,10 +240,22 @@ test('serves the embedded importer and authenticates preview/create requests', a
         headers: { 'content-type': 'application/json' },
       });
     }
+    if (String(url).includes('www.bestbuy.com/product/')) {
+      return new Response(bestBuyHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }
     if (String(url).includes('tcgplayer-cdn.tcgplayer.com')) {
       if (imageResponseStatus !== 200) {
         return new Response('blocked', { status: imageResponseStatus });
       }
+      return new Response(imageBytes, {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      });
+    }
+    if (String(url).includes('pisces.bbystatic.com')) {
       return new Response(imageBytes, {
         status: 200,
         headers: { 'content-type': 'image/jpeg' },
@@ -239,10 +276,16 @@ test('serves the embedded importer and authenticates preview/create requests', a
     fetchImpl: remoteFetch,
     shopifyClient: {
       getProductMetadataSuggestions: async ({ title, sku, productLineName, setName }) => {
-        assert.equal(title, sourceData.productName);
-        assert.equal(sku, '711385');
-        assert.equal(productLineName, sourceData.productLineName);
-        assert.equal(setName, sourceData.setName);
+        if (title === sourceData.productName) {
+          assert.equal(sku, '711385');
+          assert.equal(productLineName, sourceData.productLineName);
+          assert.equal(setName, sourceData.setName);
+        } else {
+          assert.equal(title, "Kayou - My Little Pony Trading Card Game Gift Box 2 - Hearth's Warming Eve");
+          assert.equal(sku, '6693661');
+          assert.equal(productLineName, '');
+          assert.equal(setName, '');
+        }
         return {
           similarProductCount: 2,
           similarProducts: [{ title: 'One Piece Starter Deck', vendor: 'Bandai' }],
@@ -371,10 +414,55 @@ test('serves the embedded importer and authenticates preview/create requests', a
   assert.equal(created.templateSuffix, 'card-game');
   assert.deepEqual(created.tags, ['One Piece', 'Booster Box']);
   assert.deepEqual(created.publicationIds, ['gid://shopify/Publication/100']);
-  assert.deepEqual(await sharp(created.image.buffer).metadata().then(({ width, height }) => ({ width, height })), {
+  assert.deepEqual(await sharp(created.images[0].buffer).metadata().then(({ width, height }) => ({ width, height })), {
     width: 1000,
     height: 1000,
   });
+
+  const bestBuyPreviewResponse = await fetch(`${baseUrl}/api/import/preview`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      url: 'https://www.bestbuy.com/product/kayou-my-little-pony-trading-card-game-gift-box-2-hearths-warming-eve/CZSRTVZJLX',
+    }),
+  });
+  assert.equal(bestBuyPreviewResponse.status, 200);
+  const bestBuyPreview = (await bestBuyPreviewResponse.json()).product;
+  assert.equal(bestBuyPreview.sourceType, 'bestbuy');
+  assert.equal(bestBuyPreview.sourceProductId, 'CZSRTVZJLX');
+  assert.equal(bestBuyPreview.sku, '6693661');
+  assert.equal(bestBuyPreview.price, '119.99');
+  assert.equal(bestBuyPreview.vendor, 'Kayou');
+  assert.equal(bestBuyPreview.imagePreviews.length, 3);
+  assert.ok(bestBuyPreview.imagePreviews.every(image => image.dataUrl.startsWith('data:image/jpeg;base64,')));
+
+  const bestBuyCreateResponse = await fetch(`${baseUrl}/api/import/create`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      sourceUrl: bestBuyPreview.sourceUrl,
+      title: bestBuyPreview.title,
+      sku: bestBuyPreview.sku,
+      price: bestBuyPreview.price,
+      descriptionHtml: bestBuyPreview.descriptionHtml,
+      vendor: bestBuyPreview.vendor,
+    }),
+  });
+  assert.equal(bestBuyCreateResponse.status, 201);
+  assert.equal(created.sku, '6693661');
+  assert.equal(created.price, '119.99');
+  assert.equal(created.images.length, 3);
+  assert.deepEqual(created.images.map(image => image.filename), [
+    'bestbuy-CZSRTVZJLX-1.jpg',
+    'bestbuy-CZSRTVZJLX-2.jpg',
+    'bestbuy-CZSRTVZJLX-3.jpg',
+  ]);
 
   imageResponseStatus = 403;
   const fallbackPreviewResponse = await fetch(`${baseUrl}/api/import/preview`, {
