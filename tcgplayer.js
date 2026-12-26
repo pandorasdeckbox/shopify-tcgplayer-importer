@@ -291,7 +291,7 @@ export function normalizeDraftFields(fields) {
   }
   const { type: sourceType, productId: sourceProductId, url: sourceUrl } = source;
   const title = normalizedTitle(fields?.title);
-  const sku = String(fields?.sku ?? '').trim();
+  const sku = normalizeProductSku(sourceType, fields?.sku);
   const descriptionHtml = sanitizeDescriptionHtml(fields?.descriptionHtml);
   const price = sourceType === 'bestbuy'
     ? normalizePriceToDollarsAndCents(fields?.price)
@@ -340,4 +340,11 @@ export function normalizeDraftFields(fields) {
     tags,
     publicationIds,
   };
+}
+
+export function normalizeProductSku(sourceType, value) {
+  const sku = String(value ?? '').trim();
+  if (sourceType !== 'bestbuy') return sku;
+  const bestBuySku = sku.replace(/^BESTBUY/i, '').trim();
+  return bestBuySku ? `BESTBUY${bestBuySku}` : '';
 }

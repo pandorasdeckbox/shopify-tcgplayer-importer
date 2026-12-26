@@ -285,7 +285,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
           assert.equal(setName, sourceData.setName);
         } else {
           assert.equal(title, "Kayou - My Little Pony Trading Card Game Gift Box 2 - Hearth's Warming Eve");
-          assert.equal(sku, '6693661');
+          assert.equal(sku, 'BESTBUY6693661');
           assert.equal(productLineName, '');
           assert.equal(setName, '');
         }
@@ -436,7 +436,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
   const bestBuyPreview = (await bestBuyPreviewResponse.json()).product;
   assert.equal(bestBuyPreview.sourceType, 'bestbuy');
   assert.equal(bestBuyPreview.sourceProductId, 'CZSRTVZJLX');
-  assert.equal(bestBuyPreview.sku, '6693661');
+  assert.equal(bestBuyPreview.sku, 'BESTBUY6693661');
   assert.equal(bestBuyPreview.price, '119.99');
   assert.equal(bestBuyPreview.vendor, 'Kayou');
   assert.equal(bestBuyPreview.imagePreviews.length, 3);
@@ -458,7 +458,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
     }),
   });
   assert.equal(bestBuyCreateResponse.status, 201);
-  assert.equal(created.sku, '6693661');
+  assert.equal(created.sku, 'BESTBUY6693661');
   assert.equal(created.price, '119.99');
   assert.equal(created.images.length, 3);
   assert.deepEqual(created.images.map(image => image.filename), [

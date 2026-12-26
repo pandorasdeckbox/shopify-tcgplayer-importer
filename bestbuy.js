@@ -1,6 +1,10 @@
 import { normalizeBestBuyImageUrl } from './image.js';
 import { ProductSourceInputError, parseProductSourceUrl } from './product-source.js';
-import { normalizePriceToDollarsAndCents, sanitizeDescriptionHtml } from './tcgplayer.js';
+import {
+  normalizePriceToDollarsAndCents,
+  normalizeProductSku,
+  sanitizeDescriptionHtml,
+} from './tcgplayer.js';
 
 const MAX_PRODUCT_PAGE_BYTES = 5 * 1024 * 1024;
 const BESTBUY_REQUEST_HEADERS = {
@@ -202,7 +206,10 @@ export async function fetchBestBuyProduct({
 
   const analyticsProduct = readAnalyticsProduct(html);
   const structuredProduct = readStructuredProduct(html);
-  const sku = String(analyticsProduct?.skuId ?? structuredProduct?.sku ?? '').trim();
+  const sku = normalizeProductSku(
+    'bestbuy',
+    analyticsProduct?.skuId ?? structuredProduct?.sku,
+  );
   const title = String(structuredProduct?.name || '').trim().replace(/\s+/g, ' ');
   const rawDescription = structuredProduct?.description;
   let descriptionHtml;

@@ -79,7 +79,7 @@ test('fetches Best Buy product metadata and limits gallery images to the first t
   assert.equal(product.sourceType, 'bestbuy');
   assert.equal(product.sourceProductId, 'CZSRTVZJLX');
   assert.equal(product.sourceUrl, bestBuyUrl);
-  assert.equal(product.sku, '6693661');
+  assert.equal(product.sku, 'BESTBUY6693661');
   assert.equal(product.title, "Kayou - My Little Pony Trading Card Game Gift Box 2 - Hearth's Warming Eve");
   assert.equal(product.price, '119.99');
   assert.equal(product.vendor, 'Kayou');
@@ -99,7 +99,23 @@ test('uses Best Buy price cents and page SKU when normalizing draft fields', () 
   assert.equal(fields.sourceProductId, 'CZSRTVZJLX');
   assert.equal(fields.sourceUrl, bestBuyUrl);
   assert.equal(fields.price, '119.99');
-  assert.equal(fields.sku, '6693661');
+  assert.equal(fields.sku, 'BESTBUY6693661');
+  assert.equal(normalizeDraftFields({
+    sourceUrl: bestBuyUrl,
+    title: 'Edited Best Buy product',
+    sku: 'BESTBUY6693661',
+    price: '119.99',
+    descriptionHtml: '<p>Description</p>',
+  }).sku, 'BESTBUY6693661');
+  assert.throws(
+    () => normalizeDraftFields({
+      sourceUrl: bestBuyUrl,
+      title: 'Edited Best Buy product',
+      sku: '',
+      price: '119.99',
+      descriptionHtml: '<p>Description</p>',
+    }),
+  );
   assert.throws(
     () => normalizeDraftFields({
       sourceUrl: bestBuyUrl,
