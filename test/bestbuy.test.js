@@ -72,6 +72,10 @@ test('fetches Best Buy product metadata and limits gallery images to the first t
   assert.equal(requestedUrl, bestBuyUrl);
   assert.equal(requestedOptions.redirect, 'manual');
   assert.match(requestedOptions.headers.Accept, /text\/html/);
+  assert.match(requestedOptions.headers['User-Agent'], /Mozilla\/5\.0.*Chrome\/\d+/);
+  assert.equal(requestedOptions.headers['Accept-Language'], 'en-US,en;q=0.9');
+  assert.equal(requestedOptions.headers['Sec-Fetch-Mode'], 'navigate');
+  assert.equal(requestedOptions.headers['Upgrade-Insecure-Requests'], '1');
   assert.equal(product.sourceType, 'bestbuy');
   assert.equal(product.sourceProductId, 'CZSRTVZJLX');
   assert.equal(product.sourceUrl, bestBuyUrl);

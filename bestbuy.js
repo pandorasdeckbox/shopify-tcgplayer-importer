@@ -3,6 +3,16 @@ import { ProductSourceInputError, parseProductSourceUrl } from './product-source
 import { normalizePriceToDollarsAndCents, sanitizeDescriptionHtml } from './tcgplayer.js';
 
 const MAX_PRODUCT_PAGE_BYTES = 5 * 1024 * 1024;
+const BESTBUY_REQUEST_HEADERS = {
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Sec-Fetch-User': '?1',
+  'Upgrade-Insecure-Requests': '1',
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+};
 const PRODUCT_SCHEMA_SCRIPTS = /<script\b(?=[^>]*\btype\s*=\s*["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script\s*>/gi;
 const PRODUCT_IMAGE_TAGS = /<img\b[^>]*>/gi;
 const HTML_ENTITIES = {
@@ -165,9 +175,7 @@ export async function fetchBestBuyProduct({
   let response;
   try {
     response = await fetchImpl(source.url, {
-      headers: {
-        Accept: 'text/html,application/xhtml+xml',
-      },
+      headers: BESTBUY_REQUEST_HEADERS,
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     });
