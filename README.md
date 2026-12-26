@@ -30,6 +30,9 @@ but remain editable; suggested tags and channels can be adjusted before
 creation. Channel selections are inherited from similar products, while the
 new product remains Draft and hidden from buyers until activated.
 
+For the streamlined, browser-assisted one-off Best Buy-to-Draft workflow, see
+[BESTBUY_IMPORT_RUNBOOK.md](./BESTBUY_IMPORT_RUNBOOK.md).
+
 The TCGplayer import pipeline uses its public product-details endpoint and
 image CDN rather than scraping the rendered page. Best Buy product details and
 gallery images are read from its public product page. These source formats and
