@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config as defaultConfig } from './config.js';
 import { AppDatabase } from './database.js';
-import { fetchBestBuyProduct } from './bestbuy.js';
+import { BestBuyFetchError, fetchBestBuyProduct } from './bestbuy.js';
 import {
   AuthenticationError,
   createOAuthState,
@@ -28,7 +28,19 @@ const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const OAUTH_TIMESTAMP_TOLERANCE_SECONDS = 10 * 60;
 
 function safeError(error) {
-  return error instanceof Error ? error.message : 'Unexpected error';
+  if (!(error instanceof Error)) return 'Unexpected error';
+  if (!(error instanceof BestBuyFetchError)) return error.message;
+
+  const causes = [];
+  let cause = error.cause;
+  while (cause instanceof Error && causes.length < 3) {
+    const code = typeof cause.code === 'string' ? ` [${cause.code}]` : '';
+    causes.push(`${cause.name}${code}: ${cause.message}`);
+    cause = cause.cause;
+  }
+  return causes.length
+    ? `${error.message} (cause: ${causes.join(' <- ')})`
+    : error.message;
 }
 
 function verifyWebhookHmac(rawBody, secret, supplied) {

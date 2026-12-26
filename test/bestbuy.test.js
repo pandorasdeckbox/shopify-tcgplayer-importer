@@ -125,3 +125,22 @@ test('surfaces blocked and unsupported Best Buy page requests', async () => {
     ProductSourceInputError,
   );
 });
+
+test('preserves network failures as causes for server diagnostics', async () => {
+  const timeoutError = new Error('The operation was aborted due to timeout');
+  timeoutError.name = 'TimeoutError';
+
+  await assert.rejects(
+    fetchBestBuyProduct({
+      url: bestBuyUrl,
+      fetchImpl: async () => {
+        throw timeoutError;
+      },
+    }),
+    error => {
+      assert.ok(error instanceof BestBuyFetchError);
+      assert.equal(error.cause, timeoutError);
+      return true;
+    },
+  );
+});

@@ -19,8 +19,8 @@ const HTML_ENTITIES = {
 export class BestBuyFetchError extends Error {
   statusCode = 502;
 
-  constructor(message = 'Could not retrieve product details from Best Buy') {
-    super(message);
+  constructor(message = 'Could not retrieve product details from Best Buy', options = {}) {
+    super(message, options);
     this.name = 'BestBuyFetchError';
   }
 }
@@ -171,8 +171,8 @@ export async function fetchBestBuyProduct({
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    throw new BestBuyFetchError('Could not connect to Best Buy. Try again shortly.');
+  } catch (error) {
+    throw new BestBuyFetchError('Could not connect to Best Buy. Try again shortly.', { cause: error });
   }
   if (!response.ok) {
     throw new BestBuyFetchError(`Best Buy product lookup failed (${response.status})`);
@@ -189,7 +189,7 @@ export async function fetchBestBuyProduct({
     html = await readPageHtml(response);
   } catch (error) {
     if (error instanceof BestBuyFetchError) throw error;
-    throw new BestBuyFetchError('Best Buy returned an unreadable product page');
+    throw new BestBuyFetchError('Best Buy returned an unreadable product page', { cause: error });
   }
 
   const analyticsProduct = readAnalyticsProduct(html);

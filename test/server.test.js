@@ -233,6 +233,8 @@ test('serves the embedded importer and authenticates preview/create requests', a
     bestBuyImageUrls.map(url => `<img src="${url}" alt="Product image">`).join(''),
   ].join('');
   let imageResponseStatus = 200;
+  let bestBuyConnectionError;
+  const loggedErrors = [];
   const remoteFetch = async url => {
     if (String(url).includes('mp-search-api.tcgplayer.com')) {
       return new Response(JSON.stringify(sourceData), {
@@ -241,6 +243,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
       });
     }
     if (String(url).includes('www.bestbuy.com/product/')) {
+      if (bestBuyConnectionError) throw bestBuyConnectionError;
       return new Response(bestBuyHtml, {
         status: 200,
         headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -320,7 +323,7 @@ test('serves the embedded importer and authenticates preview/create requests', a
         };
       },
     },
-    logger: { error() {} },
+    logger: { error(message) { loggedErrors.push(message); } },
   });
   const baseUrl = await withRunningApp(t, app);
   const idToken = await createIdToken();
@@ -463,6 +466,19 @@ test('serves the embedded importer and authenticates preview/create requests', a
     'bestbuy-CZSRTVZJLX-2.jpg',
     'bestbuy-CZSRTVZJLX-3.jpg',
   ]);
+
+  bestBuyConnectionError = new Error('The operation was aborted due to timeout');
+  bestBuyConnectionError.name = 'TimeoutError';
+  const timedOutBestBuyPreview = await fetch(`${baseUrl}/api/import/preview`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ url: bestBuyPreview.sourceUrl }),
+  });
+  assert.equal(timedOutBestBuyPreview.status, 502);
+  assert.match(loggedErrors.at(-1), /TimeoutError: The operation was aborted due to timeout/);
 
   imageResponseStatus = 403;
   const fallbackPreviewResponse = await fetch(`${baseUrl}/api/import/preview`, {
