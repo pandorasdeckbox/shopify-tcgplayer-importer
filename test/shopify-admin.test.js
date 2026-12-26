@@ -220,6 +220,41 @@ test('creates a Draft product with its suggested sales channels', async () => {
   assert.equal(upload.options.body.get('file').name, 'tcgplayer-711385.jpg');
 });
 
+test('adds up to three uploaded images to the new product gallery', async () => {
+  const requests = [];
+  const client = new ShopifyAdminClient({ fetchImpl: successfulShopifyFetch(requests) });
+  const images = [1, 2, 3].map(index => ({
+    ...image,
+    filename: `bestbuy-CZSRTVZJLX-${index}.jpg`,
+    buffer: Buffer.from(`image-${index}`),
+  }));
+
+  await client.createDraftProduct({
+    session,
+    title: 'My Little Pony Gift Box',
+    descriptionHtml: '<p>Description</p>',
+    sku: '6693661',
+    price: '119.99',
+    images,
+  });
+
+  const createRequest = requests.find(request => (
+    request.url.endsWith('/graphql.json')
+    && JSON.parse(request.options.body).query.includes('productCreate')
+  ));
+  const createBody = JSON.parse(createRequest.options.body);
+  assert.deepEqual(createBody.variables.media, images.map(() => ({
+    originalSource: 'https://staged-resource.example.com/image.jpg',
+    alt: 'My Little Pony Gift Box',
+    mediaContentType: 'IMAGE',
+  })));
+  const uploadRequests = requests.filter(request => request.url === 'https://staged-upload.example.com');
+  assert.deepEqual(
+    uploadRequests.map(request => request.options.body.get('file').name),
+    images.map(item => item.filename),
+  );
+});
+
 test('deletes the Draft product if Shopify cannot confirm zero inventory', async () => {
   const requests = [];
   const client = new ShopifyAdminClient({

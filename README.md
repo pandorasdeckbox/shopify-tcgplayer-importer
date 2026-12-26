@@ -1,46 +1,47 @@
-# TCGplayer Importer
+# TCGplayer & Best Buy Product Importer
 
 Public, multi-store Shopify app scaffold for importing a product from a
-TCGplayer product page. Start an import from the app's home page, or open a
-Shopify product details page and use **More actions → Import from TCGplayer**.
-Paste a product URL, review/edit the imported fields, and explicitly create a
-separate Draft product.
+TCGplayer or Best Buy product page. Start an import from the app's home page,
+or open a Shopify product details page and use **More actions → Import from
+TCGplayer or Best Buy**. Paste a product URL, review/edit the imported fields,
+and explicitly create a separate Draft product.
 
-The app imports the TCGplayer product name, description, Market Price, and
-product image. The URL's numeric product ID is the default variant SKU. Market
-Price is floored to whole USD dollars. Staff can optionally enter the
-recommended per-item cost and UPC/GTIN/barcode; cost is stored for profit
-reporting, while barcodes help Google identify products. New products track
-inventory with zero available at all active locations and overselling disabled.
-Valid GTIN-format numeric barcodes are saved as GTIN, and recognizable ISBNs as ISBN.
-Other values remain untyped rather than guessing between source-assigned types.
-The image is contained within 880 × 880 pixels on a 1000 × 1000 white canvas.
-If TCGplayer's image is unavailable, the importer generates and uploads a
-1000 × 1000 placeholder labeled “Image coming soon”; replace it with product
-artwork when available.
+TCGplayer imports include the product name, description, Market Price, and
+product image. The URL's numeric product ID is the default variant SKU, and
+Market Price is floored to whole USD dollars. Best Buy imports use the listing's
+title, description, displayed price, brand, SKU, and up to the first three
+product images from its gallery. Staff can optionally enter the recommended
+per-item cost and UPC/GTIN/barcode; cost is stored for profit reporting, while
+barcodes help Google identify products. New products track inventory with zero
+available at all active locations and overselling disabled. Valid GTIN-format
+numeric barcodes are saved as GTIN, and recognizable ISBNs as ISBN. Other values
+remain untyped rather than guessing between source-assigned types. Images are
+contained within 880 × 880 pixels on 1000 × 1000 white canvases. If a source
+image is unavailable, the importer generates and uploads a placeholder labeled
+“Image coming soon”; replace it with product artwork when available.
 
-The preview finds similar products in the current Shopify catalog using both
-the product title and TCGplayer's game and set breadcrumb data when available.
+The preview finds similar products in the current Shopify catalog using the
+product title and TCGplayer's game and set breadcrumb data when available.
 It suggests the most common vendor, category, product type, theme template,
-tags, and sales channels. Vendor, category, product type, and theme template
-are prefilled from those matches but remain editable; suggested tags and
-channels can be adjusted before creation. Channel selections are inherited from
-similar products, while the new product remains Draft and hidden from buyers
-until activated.
+tags, and sales channels. For Best Buy products, the page's brand is prefilled
+as the vendor when available; otherwise catalog suggestions are used.
+Category, product type, and theme template are prefilled from catalog matches
+but remain editable; suggested tags and channels can be adjusted before
+creation. Channel selections are inherited from similar products, while the
+new product remains Draft and hidden from buyers until activated.
 
-The source-page HTML can challenge automated clients, so the import pipeline
-uses TCGplayer's product-details endpoint and product image CDN rather than
-scraping the rendered page. These are currently the same public endpoints used
-by the local TCGplayer repricer scripts; they aren't a guarantee of a stable
-or supported TCGplayer API. If the product details cannot be fetched or parsed,
+The TCGplayer import pipeline uses its public product-details endpoint and
+image CDN rather than scraping the rendered page. Best Buy product details and
+gallery images are read from its public product page. These source formats and
+endpoints may change; if required product details cannot be fetched or parsed,
 the importer surfaces an error instead of creating a partially populated
-product. Confirm your rights and TCGplayer's terms before distributing this
-app or reusing its product content.
+product. Confirm your rights and both retailers' terms before distributing this
+app or reusing their product content.
 
 ## Stack
 
 - Node.js 22, Express, Shopify Admin GraphQL API
-- Embedded app home with a TCGplayer URL import workflow
+- Embedded app home with TCGplayer and Best Buy URL import workflows
 - Shopify Admin UI action extension at
   `admin.product-details.action.render` (the Product Details More actions menu)
 - Shopify public OAuth with expiring offline tokens and refresh-token rotation
@@ -87,6 +88,7 @@ npm run shopify:deploy
 `npm run shopify:deploy` requires a linked Shopify CLI app and an authenticated
 Partner account. No Shopify credentials or store access are included in this
 repository.
+The tests use no live Shopify, TCGplayer, Best Buy, or other external API calls.
 
 ## Production and App Store launch
 
@@ -114,5 +116,6 @@ application-URL-prefixed paths, verify `X-Shopify-Hmac-Sha256` against the raw
 request body, and return `401` for invalid signatures. Before App Store review,
 complete the Partner listing,
 privacy policy, support/emergency contact information, automated checks, and
-Shopify review submission. The app's use of TCGplayer product descriptions
-and artwork should be disclosed and supported by appropriate permissions.
+Shopify review submission. The app's use of TCGplayer and Best Buy product
+descriptions and artwork should be disclosed and supported by appropriate
+permissions.

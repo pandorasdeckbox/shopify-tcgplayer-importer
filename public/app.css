@@ -132,6 +132,34 @@ button:disabled {
   object-fit: contain;
 }
 
+.image-thumbnails {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  overflow-x: auto;
+}
+
+.image-thumbnail {
+  flex: 0 0 64px;
+  padding: 2px;
+  border: 1px solid #c9cccf;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.image-thumbnail[aria-pressed="true"] {
+  border-color: #005bd3;
+  box-shadow: 0 0 0 1px #005bd3;
+}
+
+.image-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
 .placeholder-note {
   margin: 0;
   padding: 10px 12px;

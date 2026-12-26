@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { parseProductSourceUrl } from './product-source.js';
 
 const TCGPLAYER_HOSTS = new Set(['tcgplayer.com', 'www.tcgplayer.com']);
 const PRODUCT_ID_PATTERN = /^[1-9][0-9]{0,19}$/;
@@ -98,6 +99,20 @@ export function floorPriceToDollars(value) {
   return `${wholeDollars}.00`;
 }
 
+export function normalizePriceToDollarsAndCents(value) {
+  const raw = String(value ?? '').trim().replace(/[$,\s]/g, '');
+  const match = raw.match(/^([0-9]{1,9})(?:\.([0-9]{1,2}))?$/);
+  if (!match) {
+    throw new TcgplayerInputError('Enter a valid non-negative price');
+  }
+  const wholeDollars = Number(match[1]);
+  const cents = (match[2] || '').padEnd(2, '0');
+  if (!Number.isSafeInteger(wholeDollars) || (wholeDollars === 0 && Number(cents) === 0)) {
+    throw new TcgplayerInputError('Price must be greater than zero');
+  }
+  return `${wholeDollars}.${cents}`;
+}
+
 function getDescription(data) {
   const candidates = [
     data?.customAttributes?.description,
@@ -150,6 +165,7 @@ export async function fetchTcgplayerProduct({ url, fetchImpl = globalThis.fetch,
   }
 
   return {
+    sourceType: 'tcgplayer',
     sourceProductId: productId,
     sourceUrl: `https://www.tcgplayer.com/product/${productId}/`,
     imageUrl: `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_in_1000x1000.jpg`,
@@ -269,11 +285,17 @@ function normalizePublicationIds(value) {
 }
 
 export function normalizeDraftFields(fields) {
-  const sourceProductId = extractTcgplayerProductId(fields?.sourceUrl);
+  const source = parseProductSourceUrl(fields?.sourceUrl);
+  if (!source) {
+    throw new TcgplayerInputError('Enter a valid HTTPS TCGplayer or Best Buy product URL');
+  }
+  const { type: sourceType, productId: sourceProductId, url: sourceUrl } = source;
   const title = normalizedTitle(fields?.title);
   const sku = String(fields?.sku ?? '').trim();
   const descriptionHtml = sanitizeDescriptionHtml(fields?.descriptionHtml);
-  const price = floorPriceToDollars(fields?.price);
+  const price = sourceType === 'bestbuy'
+    ? normalizePriceToDollarsAndCents(fields?.price)
+    : floorPriceToDollars(fields?.price);
   const cost = normalizeOptionalCost(fields?.cost);
   const barcode = normalizeOptionalMetadataText(fields?.barcode, 'UPC / GTIN / Barcode');
   const barcodeType = detectBarcodeType(barcode);
@@ -301,7 +323,9 @@ export function normalizeDraftFields(fields) {
   }
 
   return {
+    sourceType,
     sourceProductId,
+    sourceUrl,
     title,
     sku,
     descriptionHtml,

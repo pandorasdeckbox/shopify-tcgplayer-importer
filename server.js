@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config as defaultConfig } from './config.js';
 import { AppDatabase } from './database.js';
+import { fetchBestBuyProduct } from './bestbuy.js';
 import {
   AuthenticationError,
   createOAuthState,
@@ -17,6 +18,7 @@ import {
 } from './auth.js';
 import { fetchTcgplayerProduct, normalizeDraftFields } from './tcgplayer.js';
 import { normalizeProductImage } from './image.js';
+import { ProductSourceInputError, parseProductSourceUrl } from './product-source.js';
 import { ShopifyAdminClient } from './shopify-admin.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -48,6 +50,25 @@ function allowExtensionApiRequests(req, res, next) {
   res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   return next();
+}
+
+async function prepareProductImages(product, fetchImpl) {
+  const imageUrls = product.sourceType === 'bestbuy'
+    ? (product.imageUrls || []).slice(0, 3)
+    : [undefined];
+  const sources = imageUrls.length ? imageUrls : [undefined];
+  const images = [];
+  for (const [index, imageUrl] of sources.entries()) {
+    const image = await normalizeProductImage({
+      productId: product.sourceProductId,
+      sourceType: product.sourceType,
+      imageUrl,
+      imageIndex: index + 1,
+      fetchImpl,
+    });
+    if (index === 0 || !image.isPlaceholder) images.push(image);
+  }
+  return images;
 }
 
 export function createApp({
@@ -206,12 +227,13 @@ export function createApp({
 
   app.post('/api/import/preview', auth.requireShopifySession, async (req, res, next) => {
     try {
-      const product = await fetchTcgplayerProduct({ url: req.body?.url, fetchImpl });
-      const [image, catalogSuggestions] = await Promise.all([
-        normalizeProductImage({
-          productId: product.sourceProductId,
-          fetchImpl,
-        }),
+      const source = parseProductSourceUrl(req.body?.url);
+      if (!source) throw new ProductSourceInputError();
+      const product = source.type === 'bestbuy'
+        ? await fetchBestBuyProduct({ url: source.url, fetchImpl })
+        : await fetchTcgplayerProduct({ url: source.url, fetchImpl });
+      const [images, catalogSuggestions] = await Promise.all([
+        prepareProductImages(product, fetchImpl),
         adminClient.getProductMetadataSuggestions({
           session: req.shopifySession,
           title: product.title,
@@ -220,12 +242,13 @@ export function createApp({
           setName: product.setName,
         }),
       ]);
+      const image = images[0];
       return res.json({
         product: {
           ...product,
           cost: '',
           barcode: '',
-          vendor: catalogSuggestions.vendors[0]?.value || '',
+          vendor: product.vendor || catalogSuggestions.vendors[0]?.value || '',
           categoryId: catalogSuggestions.categories[0]?.id || '',
           productType: catalogSuggestions.productTypes[0]?.value || '',
           templateSuffix: catalogSuggestions.templates[0]?.value || '',
@@ -234,6 +257,10 @@ export function createApp({
             .filter(publication => publication.suggested)
             .map(publication => publication.id),
           catalogSuggestions,
+          imagePreviews: images.map(preparedImage => ({
+            dataUrl: `data:${preparedImage.mimeType};base64,${preparedImage.buffer.toString('base64')}`,
+            isPlaceholder: preparedImage.isPlaceholder,
+          })),
           imagePreviewDataUrl: `data:${image.mimeType};base64,${image.buffer.toString('base64')}`,
           imageDimensions: { width: image.width, height: image.height },
           imageIsPlaceholder: image.isPlaceholder,
@@ -247,14 +274,17 @@ export function createApp({
   app.post('/api/import/create', auth.requireShopifySession, async (req, res, next) => {
     try {
       const fields = normalizeDraftFields(req.body);
-      const image = await normalizeProductImage({
-        productId: fields.sourceProductId,
-        fetchImpl,
-      });
+      const sourceProduct = fields.sourceType === 'bestbuy'
+        ? await fetchBestBuyProduct({ url: fields.sourceUrl, fetchImpl })
+        : fields;
+      if (sourceProduct.sourceProductId !== fields.sourceProductId) {
+        throw new ProductSourceInputError('The product URL changed during import; review the source and try again');
+      }
+      const images = await prepareProductImages(sourceProduct, fetchImpl);
       const product = await adminClient.createDraftProduct({
         session: req.shopifySession,
         ...fields,
-        image,
+        images,
       });
       return res.status(201).json({ product });
     } catch (error) {
@@ -320,7 +350,7 @@ export async function startServer() {
   }).init();
   const app = createApp({ db, config: defaultConfig });
   const server = app.listen(defaultConfig.port, () => {
-    console.log(`TCGplayer Importer listening on port ${defaultConfig.port}`);
+    console.log(`TCGplayer & Best Buy Importer listening on port ${defaultConfig.port}`);
   });
   const shutdown = async () => {
     server.close(async () => {
